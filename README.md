@@ -2,6 +2,8 @@
 
 A Cisco Packet Tracer network project for the Dhaka Metropolitan Police (DMP). It links seven police units with one network. Officers can reach the control room, open case records from the data centre, and send email between departments.
 
+This is a 4-member group project for CSE 421 (Computer Networks).
+
 The project uses VLSM addressing, RIPv2, many kinds of static routes (next-hop, recursive, exit-interface, default, floating), DHCP with relay, DNS, a web server and two mail servers.
 
 ## Repository contents
