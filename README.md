@@ -60,6 +60,135 @@ Each unit has one router, one LAN switch, two PCs (they stand for all hosts) and
 - CCC: `S0/0/0` to DHQ, `S0/0/1` to MOT. DTC: `S0/0/0` to GUL (Leased Line).
 - Set `clock rate 64000` on the DCE end of each serial cable.
 
+## Class diagram
+
+A simple model of the whole project. Each unit class lists its LAN, router address, hosts, routing and extra services. GitHub draws this diagram.
+
+```mermaid
+classDiagram
+    class DMPNet {
+        base network 10.20.0.0/16
+        VLSM addressing
+        RIPv2 core ring
+        1 DNS and 2 mail domains
+    }
+    class Unit {
+        code and role
+        hosts
+        LAN subnet
+        1 Router 2911 + HWIC-2T
+        1 LAN Switch
+        2 PCs and 1 Printer
+        PCs get DHCP, rest static
+    }
+    class DHQ {
+        450 hosts
+        LAN 10.20.0.0/23
+        router 10.20.0.1
+        RIPv2 only
+        DHCP 10.20.0.2 for DHQ and UTT
+        mail dmp.gov.bd 10.20.0.3
+        printer 10.20.0.4
+    }
+    class MOT {
+        240 hosts
+        LAN 10.20.2.0/24
+        router 10.20.2.1
+        RIPv2 only
+        router DHCP for MOT and CCC
+        mail motijheel.gov.bd 10.20.2.2
+        printer 10.20.2.3
+    }
+    class CCC {
+        110 hosts
+        LAN 10.20.3.0/25
+        router 10.20.3.1
+        RIPv2 + 7 next-hop statics
+        redistribute static into RIP
+        relay to 10.20.4.62
+        printer 10.20.3.2
+    }
+    class DTC {
+        58 hosts
+        LAN 10.20.3.128/26
+        router 10.20.3.129
+        10 next-hop statics + 1 recursive
+        DNS 10.20.3.130
+        web 10.20.3.131
+        DHCP 10.20.3.132 for DTC GUL CCU
+        printer 10.20.3.133
+    }
+    class GUL {
+        50 hosts
+        LAN 10.20.3.192/26
+        router 10.20.3.193
+        next-hop statics
+        floating backup AD 150
+        relay to 10.20.3.132
+        printer 10.20.3.194
+    }
+    class UTT {
+        26 hosts
+        LAN 10.20.4.0/27
+        router 10.20.4.1
+        exit-interface statics only
+        relay to 10.20.0.2
+        printer 10.20.4.2
+    }
+    class CCU {
+        12 hosts
+        LAN 10.20.4.32/28
+        router 10.20.4.33
+        one default route via 10.20.4.73
+        relay to 10.20.3.132
+        printer 10.20.4.34
+    }
+    class Link {
+        type
+        subnet /29 or /30
+        clock rate 64000 on DCE end
+    }
+    class CoreRing {
+        DHQ-CCC 10.20.4.56/30
+        CCC-MOT 10.20.4.60/30
+        MOT-DHQ 10.20.4.64/30
+        serial, RIPv2
+    }
+    class BackboneHub {
+        10.20.4.48/29
+        CCC .49 DTC .50 GUL .51
+        shared switch, G0/1
+    }
+    class PointToPoint {
+        Leased Line DTC-GUL 10.20.4.68/30
+        DTC-CCU 10.20.4.72/30 Ethernet
+        GUL-UTT 10.20.4.76/30 serial
+    }
+
+    DMPNet "1" *-- "7" Unit
+    DMPNet "1" *-- "many" Link
+    Unit <|-- DHQ
+    Unit <|-- MOT
+    Unit <|-- CCC
+    Unit <|-- DTC
+    Unit <|-- GUL
+    Unit <|-- UTT
+    Unit <|-- CCU
+    Link <|-- CoreRing
+    Link <|-- BackboneHub
+    Link <|-- PointToPoint
+    CoreRing o-- DHQ
+    CoreRing o-- MOT
+    CoreRing o-- CCC
+    BackboneHub o-- CCC
+    BackboneHub o-- DTC
+    BackboneHub o-- GUL
+    PointToPoint o-- DTC
+    PointToPoint o-- GUL
+    PointToPoint o-- CCU
+    PointToPoint o-- UTT
+```
+
 ## Addressing
 
 ### Base network
