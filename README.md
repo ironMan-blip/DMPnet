@@ -10,14 +10,12 @@ The project uses VLSM addressing, RIPv2, many kinds of static routes (next-hop, 
 
 | File | What it is |
 |---|---|
-| `421_project_configured.pkt` | The Packet Tracer file with the full network |
+| `421_project_configured.pkt` | The Packet Tracer file with the full network, fully configured (all 7 routers, servers, printers, DHCP PCs, mail clients) |
 | `2. DMPNet The Dhaka Metropolitan Police Network.pdf` | The project brief (requirements and deliverables) |
 | `DMPNet Work Distribution.pdf` | Who does what in the 4-person group, the shared address plan and fixed rules |
-| `ccc-dtc/gen.py` | Script that generates the CCC, DTC and GUL router configs and a DTC/GUL server/test sheet |
-| `ccc-dtc/CCC.txt` | Generated CCC router config (paste into the CLI) |
-| `ccc-dtc/DTC.txt` | Generated DTC router config (paste into the CLI) |
-| `ccc-dtc/GUL.txt` | Generated GUL router config (paste into the CLI) |
-| `ccc-dtc/SERVERS_AND_TESTS.md` | Generated settings for the DTC servers, DHCP pools, GUL LAN, cabling, tests and the floating-route demo |
+| `ccc-dtc/gen.py` | Script that generates all seven router configs and the server/host/test sheet |
+| `ccc-dtc/{DHQ,MOT,CCC,DTC,GUL,CCU,UTT}.txt` | Generated router configs (paste into the CLI) |
+| `ccc-dtc/SERVERS_AND_TESTS.md` | Generated settings for every server, printer, DHCP pool, DNS record and mail account, plus cabling, tests and the floating-route demo |
 
 Open `421_project_configured.pkt` with Cisco Packet Tracer (8.x or later recommended).
 
@@ -372,7 +370,7 @@ ip route 60.60.3.128 255.255.255.192 60.60.4.69
 ip route 60.60.3.128 255.255.255.192 60.60.4.50 150
 
 ! UTT: exit-interface routes (one per remote network)
-ip route 60.60.0.0 255.255.254.0 Serial0/0/0
+ip route 60.60.0.0 255.255.254.0 Serial0/3/0
 
 ! CCU: default route
 ip route 0.0.0.0 0.0.0.0 60.60.4.73
@@ -380,7 +378,7 @@ ip route 0.0.0.0 0.0.0.0 60.60.4.73
 
 ## Config generator (`ccc-dtc/gen.py`)
 
-The script builds the CCC, DTC and GUL router configs and the server/test sheet from the group's ID digits. It needs only Python 3 (standard library).
+The script builds all seven router configs and the server/host/test sheet from the group's ID digits. It needs only Python 3 (standard library).
 
 ```bash
 cd ccc-dtc
@@ -389,7 +387,7 @@ python3 gen.py A B
 ```
 
 - `A` = last two digits of Member 1's ID (`00` becomes `10`), `B` = Member 2's.
-- It writes `CCC.txt`, `DTC.txt`, `GUL.txt` and `SERVERS_AND_TESTS.md` next to the script.
+- It writes `DHQ.txt`, `MOT.txt`, `CCC.txt`, `DTC.txt`, `GUL.txt`, `CCU.txt`, `UTT.txt` and `SERVERS_AND_TESTS.md` next to the script.
 
 Before writing, it checks with `assert`s that:
 
@@ -398,7 +396,11 @@ Before writing, it checks with `assert`s that:
 - DTC never uses the Leased Line.
 - GUL has 11 routes covering every non-connected network; only its primary DTC LAN route uses the Leased Line, and the only floating route is the DTC LAN backup via the Hub (AD 150).
 - Every next hop is on the Hub, the DTC–CCU link, or is UTT's 60.60.4.78 (recursive).
+- UTT has 12 exit-interface routes (`Serial0/3/0`), one per remote network.
+- Every static server/printer address sits in its LAN and outside every DHCP pool.
 - No two subnets overlap.
+
+Mail accounts use the lab-only password `cisco` (listed in `SERVERS_AND_TESTS.md`).
 
 To apply a config: on the router, run `enable`, `configure terminal`, then paste the file. Each config ends with `write memory`.
 

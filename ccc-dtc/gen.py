@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate CCC, DTC and GUL router configs and the DTC/GUL server/test sheet for DMPNet.
+"""Generate all seven DMPNet router configs and the server/host/test sheet.
 Usage: python3 gen.py A B   (A = last 2 digits of Member 1 ID, 10 if 00; B = Member 2)
 """
 import ipaddress as ip, sys, pathlib
@@ -32,6 +32,8 @@ GUL_ROUTES = [("DHQ", a(4, 49)), ("MOT", a(4, 49)), ("CCC", a(4, 49)), ("DHQ-CCC
               ("UTT", a(4, 78)),
               ("DTC", a(4, 69)),  # primary over the Leased Line (only route allowed on it)
               ("DTC", a(4, 50), 150)]  # floating backup via the Hub, installs when s0/3/0 goes down
+UTT_CONN = {"UTT", "GUL-UTT"}
+UTT_ROUTES = [(n, "Serial0/3/0") for n in N if n not in UTT_CONN]  # exit-interface only, no next-hop IP
 
 # --- self-checks: every non-connected network covered exactly once, nothing connected routed ---
 CCC_CONN = {"CCC", "HUB", "DHQ-CCC", "CCC-MOT"}
@@ -48,8 +50,29 @@ assert {r[0] for r in GUL_ROUTES} == set(N) - GUL_CONN and len(GUL_ROUTES) == 11
 assert [r for r in GUL_ROUTES if r[1] == a(4, 69)] == [("DTC", a(4, 69))], "only DTC LAN primary on Leased Line"
 assert [r for r in GUL_ROUTES if len(r) == 3] == [("DTC", a(4, 50), 150)]
 assert all(ip.ip_address(r[1]) in N["HUB"] or r[1] in (a(4, 69), a(4, 78)) for r in GUL_ROUTES)
+assert len(UTT_ROUTES) == 12 and all(nh == "Serial0/3/0" for _, nh in UTT_ROUTES)
 ks = list(N)
 assert not any(N[x].overlaps(N[y]) for i, x in enumerate(ks) for y in ks[i + 1:])
+
+# --- end hosts: DHCP pools start at offset .10 and run to the last usable address ---
+def pool(lan):
+    start = N[lan].network_address + 10
+    return (lan, str(N[lan].network_address + 1), str(start), mask(lan), int(N[lan].broadcast_address - 1) - int(start) + 1)
+POOLS = {"DHQ-DHCP": [pool("DHQ"), pool("UTT")], "DTC-DHCP": [pool("DTC"), pool("GUL"), pool("CCU")],
+         "MOT router": [pool("MOT"), pool("CCC")]}
+STATIC = {  # device: (ip, LAN) -- servers and printers; everything uses DNS .3.130
+    "DHQ-DHCP": (a(0, 2), "DHQ"), "mail.dmp.gov.bd": (a(0, 3), "DHQ"), "DHQ-PRN": (a(0, 4), "DHQ"),
+    "mail.motijheel.gov.bd": (a(2, 2), "MOT"), "MOT-PRN": (a(2, 3), "MOT"), "CCC-PRN": (a(3, 2), "CCC"),
+    "DNS": (a(3, 130), "DTC"), "WEB": (a(3, 131), "DTC"), "DTC-DHCP": (a(3, 132), "DTC"), "DTC-PRN": (a(3, 133), "DTC"),
+    "GUL-PRN": (a(3, 194), "GUL"), "UTT-PRN": (a(4, 2), "UTT"), "CCU-PRN": (a(4, 34), "CCU")}
+DNS_A = {"www.portal.dmp.gov.bd": a(3, 131), "mail.dmp.gov.bd": a(0, 3), "mail.motijheel.gov.bd": a(2, 2),
+         "dmp.gov.bd": a(0, 3), "motijheel.gov.bd": a(2, 2)}  # bare domains: SMTP forwarding between the two servers
+MAIL = {"dmp.gov.bd": ["commissioner1", "commissioner2"], "motijheel.gov.bd": ["officer1", "officer2"]}
+MAIL_PASSWORD = "cisco"  # lab-only test password for every mail account
+MAIL_CLIENTS = {"DHQ-PC1": "commissioner1@dmp.gov.bd", "DHQ-PC2": "commissioner2@dmp.gov.bd",
+                "MOT-PC1": "officer1@motijheel.gov.bd", "MOT-PC2": "officer2@motijheel.gov.bd"}
+assert all(ip.ip_address(v[0]) in N[v[1]] for v in STATIC.values())
+assert not {ip.ip_address(v[0]) for v in STATIC.values()} & {ip.ip_address(p[2]) + i for ps in POOLS.values() for p in ps for i in range(p[4])}
 
 def routes(tbl):
     return "\n".join(f"ip route {nid(r[0])} {mask(r[0])} {r[1]}" + (f" {r[2]}" if len(r) > 2 else "")
@@ -137,38 +160,151 @@ end
 write memory
 """
 
+DHQ = f"""\
+! DHQ router - paste after: enable / configure terminal
+hostname DHQ
+interface g0/0
+ description DHQ-LAN
+ ip address {a(0,1)} {mask('DHQ')}
+ no shutdown
+interface s0/3/0
+ description to-CCC
+ ip address {a(4,57)} {mask('DHQ-CCC')}
+ clock rate 2000000
+ no shutdown
+interface s0/3/1
+ description to-MOT
+ ip address {a(4,66)} {mask('MOT-DHQ')}
+ no shutdown
+! RIPv2 only, no static routes; DHQ LAN DHCP comes from the DHQ-DHCP server on the same LAN
+router rip
+ version 2
+ no auto-summary
+ network {A}.0.0.0
+end
+write memory
+"""
+
+def dhcp_pool(p):
+    lan, gw, start, msk, _ = p
+    return (f"ip dhcp excluded-address {N[lan].network_address + 1} {ip.ip_address(start) - 1}\n"
+            f"ip dhcp pool {lan}-LAN\n network {nid(lan)} {msk}\n default-router {gw}\n dns-server {a(3,130)}")
+
+MOT = f"""\
+! MOT router - paste after: enable / configure terminal
+hostname MOT
+interface g0/0
+ description MOT-LAN
+ ip address {a(2,1)} {mask('MOT')}
+ no shutdown
+interface s0/3/0
+ description to-CCC
+ ip address {a(4,62)} {mask('CCC-MOT')}
+ no shutdown
+interface s0/3/1
+ description to-DHQ
+ ip address {a(4,65)} {mask('MOT-DHQ')}
+ clock rate 2000000
+ no shutdown
+! router DHCP for MOT LAN and (relayed by CCC) CCC LAN; first 9 addresses kept for static devices
+{chr(10).join(dhcp_pool(p) for p in POOLS["MOT router"])}
+router rip
+ version 2
+ no auto-summary
+ network {A}.0.0.0
+end
+write memory
+"""
+
+CCU = f"""\
+! CCU router - paste after: enable / configure terminal
+hostname CCU
+interface g0/0
+ description CCU-LAN
+ ip address {a(4,33)} {mask('CCU')}
+ ip helper-address {a(3,132)}
+ no shutdown
+interface s0/3/1
+ description to-DTC
+ ip address {a(4,74)} {mask('DTC-CCU')}
+ clock rate 2000000
+ no shutdown
+! one default static route via DTC
+ip route 0.0.0.0 0.0.0.0 {a(4,73)}
+end
+write memory
+"""
+
+UTT = f"""\
+! UTT router - paste after: enable / configure terminal
+hostname UTT
+interface g0/0
+ description UTT-LAN
+ ip address {a(4,1)} {mask('UTT')}
+ ip helper-address {a(0,2)}
+ no shutdown
+interface s0/3/0
+ description to-GUL
+ ip address {a(4,78)} {mask('GUL-UTT')}
+ no shutdown
+! exit-interface static routes only (no next-hop IP), one per remote network
+{routes(UTT_ROUTES)}
+end
+write memory
+"""
+
+row = lambda d: f"| {d} | {STATIC[d][0]} | {mask(STATIC[d][1])} | {N[STATIC[d][1]].network_address + 1} |"
+pools = lambda srv: "\n".join(f"| {p[0]} | {p[1]} | {p[2]} | {p[3]} | {p[4]} |" for p in POOLS[srv])
+
 SHEET = f"""\
-# DTC + GUL: server, host and test sheet (base network {P}.0.0/16)
+# DMPNet: server, host and test sheet (base network {P}.0.0/16)
 
-## DTC servers (all: mask {mask('DTC')}, gateway {a(3,129)}, DNS {a(3,130)})
-| Device | IP | Services |
-|---|---|---|
-| DNS | {a(3,130)} | DNS **On**; everything else Off |
-| Web | {a(3,131)} | HTTP **On**; everything else Off; edit index.html to `Dhaka Metropolitan Police Portal Online` |
-| DHCP | {a(3,132)} | DHCP **On**; everything else Off |
-| Printer | {a(3,133)} | static, gateway {a(3,129)} |
+Every static device and every DHCP pool uses DNS {a(3,130)}. PCs use DHCP. Lab-only mail password for every account: `{MAIL_PASSWORD}`.
 
-DNS A records: `www.portal.dmp.gov.bd` -> {a(3,131)}, `mail.dmp.gov.bd` -> {a(0,3)}, `mail.motijheel.gov.bd` -> {a(2,2)}
-(if cross-domain mail fails later, also add `dmp.gov.bd` -> {a(0,3)} and `motijheel.gov.bd` -> {a(2,2)})
+## Static devices (servers and printers)
+| Device | IP | Mask | Gateway |
+|---|---|---|---|
+{chr(10).join(row(d) for d in STATIC)}
 
-## DHCP pools on {a(3,132)} (edit serverPool into the first one; DNS {a(3,130)} in all)
+## Services
+| Server | Services On (everything else Off) |
+|---|---|
+| DNS | DNS |
+| WEB | HTTP + HTTPS; index.html = `Dhaka Metropolitan Police Portal Online` |
+| DHQ-DHCP, DTC-DHCP | DHCP |
+| mail.dmp.gov.bd | SMTP + POP3, domain `dmp.gov.bd`, users {", ".join(MAIL["dmp.gov.bd"])} |
+| mail.motijheel.gov.bd | SMTP + POP3, domain `motijheel.gov.bd`, users {", ".join(MAIL["motijheel.gov.bd"])} |
+
+DNS A records: {", ".join(f"`{k}` -> {v}" for k, v in DNS_A.items())}
+
+Mail clients (PC > Desktop > Email; incoming and outgoing server = the domain's `mail.` name):
+{chr(10).join(f"- {pc}: `{addr}`" for pc, addr in MAIL_CLIENTS.items())}
+
+## DHCP pools (DNS {a(3,130)} in all)
+DHQ-DHCP server {a(0,2)} (serverPool is the first row; UTT is relayed by UTT's helper):
 | Pool | Gateway | Start IP | Mask | Max users |
 |---|---|---|---|---|
-| DTC | {a(3,129)} | {a(3,138)} | {mask('DTC')} | 53 |
-| GUL | {a(3,193)} | {a(3,202)} | {mask('GUL')} | 53 |
-| CCU | {a(4,33)} | {a(4,42)} | {mask('CCU')} | 5 |
+{pools("DHQ-DHCP")}
 
-## GUL LAN (mask {mask('GUL')}, gateway {a(3,193)}, DNS {a(3,130)})
-Printer {a(3,194)} static. Both PCs DHCP: they get {a(3,202)}+ from the DTC server through GUL's helper (needs the Hub or Leased Line up).
+DTC-DHCP server {a(3,132)} (serverPool is the first row; GUL and CCU are relayed):
+| Pool | Gateway | Start IP | Mask | Max users |
+|---|---|---|---|---|
+{pools("DTC-DHCP")}
+
+MOT router (`ip dhcp pool`, see MOT.txt; CCC is relayed by CCC's helper to {a(4,62)}):
+| Pool | Gateway | Start IP | Mask | Max users |
+|---|---|---|---|---|
+{pools("MOT router")}
 
 ## Cabling / ports
 DTC: g0/0 LAN switch, g0/1 hub switch, s0/3/0 GUL s0/3/0 (Leased Line, DTC is DCE), s0/3/1 CCU s0/3/1 (serial, CCU is DCE).
 GUL: g0/0 LAN switch, g0/1 hub switch, s0/3/0 DTC (Leased Line, DTE), s0/3/1 UTT s0/3/0 (GUL is DCE).
 
 ## Tests
-Local (the CCU / UTT routes install once those links are up):
 - DTC `show ip route`: 10 `S`, UTT LAN via {a(4,78)} (recursive, resolved through {a(4,51)}).
 - GUL `show ip route`: 10 `S`, DTC LAN via {a(4,69)} (the AD 150 route stays out of the table while the Leased Line is up).
+- UTT `show ip route`: 12 `S ... is directly connected, Serial0/3/0`. CCU: `S* 0.0.0.0/0 [1/0] via {a(4,73)}`.
+- DHQ / MOT `show ip route`: the 7 DTC/GUL-side networks as `R` (redistributed by CCC).
 - DTC PC: `ipconfig` gives {a(3,138)}+, `ping {a(3,130)}`, browser `www.portal.dmp.gov.bd`.
 - GUL PC: `ipconfig` gives {a(3,202)}+, `ping {a(3,138)}` (a DTC PC), browser `www.portal.dmp.gov.bd`.
 
@@ -181,9 +317,10 @@ Floating route demo (GUL):
 After merge: `traceroute {a(4,1)}` from DTC goes via {a(4,51)}; web page opens by name from a PC in all 7 units; ping twice (first ping hits ARP).
 """
 
-out = pathlib.Path(__file__).parent
-(out / "CCC.txt").write_text(CCC)
-(out / "DTC.txt").write_text(DTC)
-(out / "GUL.txt").write_text(GUL)
-(out / "SERVERS_AND_TESTS.md").write_text(SHEET)
-print(f"wrote CCC.txt DTC.txt GUL.txt SERVERS_AND_TESTS.md for {P}.0.0/16")
+CONFIGS = {"DHQ": DHQ, "MOT": MOT, "CCC": CCC, "DTC": DTC, "GUL": GUL, "CCU": CCU, "UTT": UTT}
+if __name__ == "__main__":
+    out = pathlib.Path(__file__).parent
+    for name, text in CONFIGS.items():
+        (out / f"{name}.txt").write_text(text)
+    (out / "SERVERS_AND_TESTS.md").write_text(SHEET)
+    print(f"wrote {' '.join(f'{n}.txt' for n in CONFIGS)} SERVERS_AND_TESTS.md for {P}.0.0/16")
