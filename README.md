@@ -13,6 +13,7 @@ The project uses VLSM addressing, RIPv2, many kinds of static routes (next-hop, 
 | `421_project_configured.pkt` | The Packet Tracer file with the full network |
 | `2. DMPNet The Dhaka Metropolitan Police Network.pdf` | The project brief (requirements and deliverables) |
 | `DMPNet Work Distribution.pdf` | Who does what in the 4-person group, the shared address plan and fixed rules |
+| `Router_Config_Commands.pdf` | Printable CCC, DTC and GUL router commands, with how to apply them |
 | `ccc-dtc/gen.py` | Script that generates the CCC, DTC and GUL router configs and a DTC/GUL server/test sheet |
 | `ccc-dtc/CCC.txt` | Generated CCC router config (paste into the CLI) |
 | `ccc-dtc/DTC.txt` | Generated DTC router config (paste into the CLI) |
@@ -372,7 +373,7 @@ ip route 60.60.3.128 255.255.255.192 60.60.4.69
 ip route 60.60.3.128 255.255.255.192 60.60.4.50 150
 
 ! UTT: exit-interface routes (one per remote network)
-ip route 60.60.0.0 255.255.254.0 Serial0/0/0
+ip route 60.60.0.0 255.255.254.0 Serial0/3/0
 
 ! CCU: default route
 ip route 0.0.0.0 0.0.0.0 60.60.4.73
