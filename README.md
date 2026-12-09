@@ -13,10 +13,11 @@ The project uses VLSM addressing, RIPv2, many kinds of static routes (next-hop, 
 | `421_project_configured.pkt` | The Packet Tracer file with the full network |
 | `2. DMPNet The Dhaka Metropolitan Police Network.pdf` | The project brief (requirements and deliverables) |
 | `DMPNet Work Distribution.pdf` | Who does what in the 4-person group, the shared address plan and fixed rules |
-| `ccc-dtc/gen.py` | Script that generates the CCC and DTC router configs and a server/test sheet |
+| `ccc-dtc/gen.py` | Script that generates the CCC, DTC and GUL router configs and a DTC/GUL server/test sheet |
 | `ccc-dtc/CCC.txt` | Generated CCC router config (paste into the CLI) |
 | `ccc-dtc/DTC.txt` | Generated DTC router config (paste into the CLI) |
-| `ccc-dtc/SERVERS_AND_TESTS.md` | Generated settings for the DTC servers, DHCP pools, cabling and tests |
+| `ccc-dtc/GUL.txt` | Generated GUL router config (paste into the CLI) |
+| `ccc-dtc/SERVERS_AND_TESTS.md` | Generated settings for the DTC servers, DHCP pools, GUL LAN, cabling, tests and the floating-route demo |
 
 Open `421_project_configured.pkt` with Cisco Packet Tracer (8.x or later recommended).
 
@@ -379,7 +380,7 @@ ip route 0.0.0.0 0.0.0.0 60.60.4.73
 
 ## Config generator (`ccc-dtc/gen.py`)
 
-The script builds the CCC and DTC router configs and the server/test sheet from the group's ID digits. It needs only Python 3 (standard library).
+The script builds the CCC, DTC and GUL router configs and the server/test sheet from the group's ID digits. It needs only Python 3 (standard library).
 
 ```bash
 cd ccc-dtc
@@ -389,19 +390,20 @@ python3 gen.py A B LABPASS
 
 - `A` = last two digits of Member 1's ID (`00` becomes `10`), `B` = Member 2's.
 - `LABPASS` = the shared lab password used in the hardening block.
-- It writes `CCC.txt`, `DTC.txt` and `SERVERS_AND_TESTS.md` next to the script.
+- It writes `CCC.txt`, `DTC.txt`, `GUL.txt` and `SERVERS_AND_TESTS.md` next to the script.
 
 Before writing, it checks with `assert`s that:
 
 - CCC has exactly 7 routes and DTC exactly 10, and together they cover every non-connected network.
 - No route points at a directly connected network.
 - DTC never uses the Leased Line.
+- GUL has 11 routes covering every non-connected network; only its primary DTC LAN route uses the Leased Line, and the only floating route is the DTC LAN backup via the Hub (AD 150).
 - Every next hop is on the Hub, the DTC–CCU link, or is UTT's 60.60.4.78 (recursive).
 - No two subnets overlap.
 
 To apply a config: on the router, run `enable`, `configure terminal`, then paste the file. Each config ends with `write memory`. The hardening block (SSH, passwords, banner) can be removed if Packet Tracer rejects it.
 
-> Note: `CCC.txt` and `DTC.txt` contain the lab password in plain text. Do not share them outside the group.
+> Note: `CCC.txt`, `DTC.txt` and `GUL.txt` contain the lab password in plain text. Do not share them outside the group.
 
 ## Testing and verification
 

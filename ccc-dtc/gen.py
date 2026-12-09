@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate CCC + DTC router configs and server/test sheet for DMPNet.
+"""Generate CCC, DTC and GUL router configs and the DTC/GUL server/test sheet for DMPNet.
 Usage: python3 gen.py A B LABPASS   (A = last 2 digits of Member 1 ID, 10 if 00; B = Member 2)
 """
 import ipaddress as ip, sys, pathlib
@@ -27,6 +27,11 @@ DTC_ROUTES = [("DHQ", a(4, 49)), ("MOT", a(4, 49)), ("CCC", a(4, 49)), ("DHQ-CCC
               ("CCC-MOT", a(4, 49)), ("MOT-DHQ", a(4, 49)), ("GUL", a(4, 51)), ("GUL-UTT", a(4, 51)),
               ("CCU", a(4, 74)),  # CCU is only reachable over s0/3/1, not the Hub
               ("UTT", a(4, 78))]  # recursive: resolves through the GUL-UTT route above
+GUL_ROUTES = [("DHQ", a(4, 49)), ("MOT", a(4, 49)), ("CCC", a(4, 49)), ("DHQ-CCC", a(4, 49)),
+              ("CCC-MOT", a(4, 49)), ("MOT-DHQ", a(4, 49)), ("CCU", a(4, 50)), ("DTC-CCU", a(4, 50)),
+              ("UTT", a(4, 78)),
+              ("DTC", a(4, 69)),  # primary over the Leased Line (only route allowed on it)
+              ("DTC", a(4, 50), 150)]  # floating backup via the Hub, installs when s0/3/0 goes down
 
 # --- self-checks: every non-connected network covered exactly once, nothing connected routed ---
 CCC_CONN = {"CCC", "HUB", "DHQ-CCC", "CCC-MOT"}
@@ -38,11 +43,17 @@ assert not {n for n, _ in CCC_ROUTES} & CCC_CONN
 assert all(nh != a(4, 70) and nh != a(4, 69) for _, nh in DTC_ROUTES), "Leased Line must not be used"
 assert all(ip.ip_address(nh) in N["HUB"] or ip.ip_address(nh) in N["DTC-CCU"] or nh == a(4, 78)
            for _, nh in DTC_ROUTES + CCC_ROUTES)
+GUL_CONN = {"GUL", "HUB", "DTC-GUL", "GUL-UTT"}
+assert {r[0] for r in GUL_ROUTES} == set(N) - GUL_CONN and len(GUL_ROUTES) == 11
+assert [r for r in GUL_ROUTES if r[1] == a(4, 69)] == [("DTC", a(4, 69))], "only DTC LAN primary on Leased Line"
+assert [r for r in GUL_ROUTES if len(r) == 3] == [("DTC", a(4, 50), 150)]
+assert all(ip.ip_address(r[1]) in N["HUB"] or r[1] in (a(4, 69), a(4, 78)) for r in GUL_ROUTES)
 ks = list(N)
 assert not any(N[x].overlaps(N[y]) for i, x in enumerate(ks) for y in ks[i + 1:])
 
 def routes(tbl):
-    return "\n".join(f"ip route {nid(n)} {mask(n)} {nh}" for n, nh in tbl)
+    return "\n".join(f"ip route {nid(r[0])} {mask(r[0])} {r[1]}" + (f" {r[2]}" if len(r) > 2 else "")
+                     for r in tbl)
 
 HARDEN = f"""\
 ! --- hardening (drop this block if your Packet Tracer rejects it) ---
@@ -127,8 +138,37 @@ interface s0/3/1
 write memory
 """
 
+GUL = f"""\
+! GUL router - paste after: enable / configure terminal
+hostname GUL
+interface g0/0
+ description GUL-LAN
+ ip address {a(3,193)} {mask('GUL')}
+ ip helper-address {a(3,132)}
+ no shutdown
+interface g0/1
+ description Backbone-Hub
+ ip address {a(4,51)} {mask('HUB')}
+ no shutdown
+interface g0/2
+ shutdown
+interface s0/3/0
+ description Leased-Line-to-DTC (DTC end is DCE)
+ ip address {a(4,70)} {mask('DTC-GUL')}
+ no shutdown
+interface s0/3/1
+ description to-UTT
+ ip address {a(4,77)} {mask('GUL-UTT')}
+ clock rate 2000000
+ no shutdown
+! next-hop static routes, no default route; DTC LAN: primary over the Leased Line + floating backup via the Hub (AD 150)
+{routes(GUL_ROUTES)}
+{HARDEN}end
+write memory
+"""
+
 SHEET = f"""\
-# CCC + DTC: server, host and test sheet (base network {P}.0.0/16)
+# DTC + GUL: server, host and test sheet (base network {P}.0.0/16)
 
 ## DTC servers (all: mask {mask('DTC')}, gateway {a(3,129)}, DNS {a(3,130)})
 | Device | IP | Services |
@@ -148,28 +188,40 @@ DNS A records: `www.portal.dmp.gov.bd` -> {a(3,131)}, `mail.dmp.gov.bd` -> {a(0,
 | GUL | {a(3,193)} | {a(3,202)} | {mask('GUL')} | 53 |
 | CCU | {a(4,33)} | {a(4,42)} | {mask('CCU')} | 5 |
 
-## CCC LAN
-Printer {a(3,2)} / {mask('CCC')} / gw {a(3,1)} / DNS {a(3,130)}. Both PCs DHCP (use temporary static IPs until MOT's pool exists, then set back to DHCP).
+## GUL LAN (mask {mask('GUL')}, gateway {a(3,193)}, DNS {a(3,130)})
+Printer {a(3,194)} static. Both PCs DHCP: they get {a(3,202)}+ from the DTC server through GUL's helper (needs the Hub or Leased Line up).
 
 ## Cabling / ports
-CCC: g0/0 LAN switch, g0/1 hub switch, s0/3/0 DHQ, s0/3/1 MOT (DCE).  DTC: g0/0 LAN switch, g0/1 hub switch, s0/3/0 GUL (Leased Line, DCE), s0/3/1 CCU s0/3/1 (serial, CCU is DCE).
+DTC: g0/0 LAN switch, g0/1 hub switch, s0/3/0 GUL s0/3/0 (Leased Line, DTC is DCE), s0/3/1 CCU s0/3/1 (serial, CCU is DCE).
+GUL: g0/0 LAN switch, g0/1 hub switch, s0/3/0 DTC (Leased Line, DTE), s0/3/1 UTT s0/3/0 (GUL is DCE).
 
 ## Ask teammates
+- CCC owner: paste `CCC.txt` (its 7 statics + redistribution are what let DHQ/MOT reach DTC/GUL/UTT/CCU). CCC LAN printer {a(3,2)} / {mask('CCC')} / gw {a(3,1)}.
 - MOT: `ip dhcp excluded-address {a(3,1)} {a(3,9)}` / `ip dhcp pool CCC` / `network {nid('CCC')} {mask('CCC')}` / `default-router {a(3,1)}` / `dns-server {a(3,130)}`
-- GUL: `ip helper-address {a(3,132)}` on g0/0; routes to everything; link {a(4,78)} up (DTC's recursive route needs it)
+- UTT: s0/3/0 {a(4,78)} {mask('GUL-UTT')} (DTE), exit-interface routes to every remote network, `ip helper-address {a(0,2)}` on g0/0 (DTC's recursive route and GUL's UTT route need {a(4,78)} up)
 - CCU: `ip helper-address {a(3,132)}` on g0/0; s0/3/1 {a(4,74)} with `clock rate 2000000` (DCE); `ip route 0.0.0.0 0.0.0.0 {a(4,73)}`
 - DHQ/MOT: RIPv2 with `no auto-summary`; all DHCP pools hand out DNS {a(3,130)}
-- Everyone: agree port map (CCC s0/3/0=DHQ, s0/3/1=MOT; DTC s0/3/0=GUL, s0/3/1=CCU) and the lab password
+- Everyone: agree port map above and the lab password
 
 ## Tests
-Local (the CCU route installs once CCU s0/3/1 is up):
-- CCC `show ip route`: 7 `S`. DTC `show ip route`: 10 `S`, UTT route via {a(4,78)} recursive.
+Local (the CCU / UTT routes install once those links are up):
+- DTC `show ip route`: 10 `S`, UTT LAN via {a(4,78)} (recursive, resolved through {a(4,51)}).
+- GUL `show ip route`: 10 `S`, DTC LAN via {a(4,69)} (the AD 150 route stays out of the table while the Leased Line is up).
 - DTC PC: `ipconfig` gives {a(3,138)}+, `ping {a(3,130)}`, browser `www.portal.dmp.gov.bd`.
+- GUL PC: `ipconfig` gives {a(3,202)}+, `ping {a(3,138)}` (a DTC PC), browser `www.portal.dmp.gov.bd`.
+
+Floating route demo (GUL):
+1. `show ip route` -> `S {nid('DTC')}/26 [1/0] via {a(4,69)}`.
+2. `conf t` / `interface s0/3/0` / `shutdown`, then `show ip route` -> `S {nid('DTC')}/26 [150/0] via {a(4,50)}`.
+3. GUL PC `ping` a DTC PC: still replies (path now over the Hub; `tracert` shows {a(3,193)} then {a(4,50)}).
+4. `interface s0/3/0` / `no shutdown`; route returns to `[1/0] via {a(4,69)}`.
+
 After merge: `traceroute {a(4,1)}` from DTC goes via {a(4,51)}; web page opens by name from a PC in all 7 units; ping twice (first ping hits ARP).
 """
 
 out = pathlib.Path(__file__).parent
 (out / "CCC.txt").write_text(CCC)
 (out / "DTC.txt").write_text(DTC)
+(out / "GUL.txt").write_text(GUL)
 (out / "SERVERS_AND_TESTS.md").write_text(SHEET)
-print(f"wrote CCC.txt DTC.txt SERVERS_AND_TESTS.md for {P}.0.0/16")
+print(f"wrote CCC.txt DTC.txt GUL.txt SERVERS_AND_TESTS.md for {P}.0.0/16")
