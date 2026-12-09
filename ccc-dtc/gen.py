@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Generate CCC, DTC and GUL router configs and the DTC/GUL server/test sheet for DMPNet.
-Usage: python3 gen.py A B LABPASS   (A = last 2 digits of Member 1 ID, 10 if 00; B = Member 2)
+Usage: python3 gen.py A B   (A = last 2 digits of Member 1 ID, 10 if 00; B = Member 2)
 """
 import ipaddress as ip, sys, pathlib
 
-A, B, PW = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
+A, B = int(sys.argv[1]), int(sys.argv[2])
 if A == 0:
     A = 10  # brief: 00 -> 10, applies to first octet only
 assert 1 <= A <= 99 and 0 <= B <= 99
@@ -55,24 +55,6 @@ def routes(tbl):
     return "\n".join(f"ip route {nid(r[0])} {mask(r[0])} {r[1]}" + (f" {r[2]}" if len(r) > 2 else "")
                      for r in tbl)
 
-HARDEN = f"""\
-! --- hardening (drop this block if your Packet Tracer rejects it) ---
-service password-encryption
-enable secret {PW}
-no ip domain-lookup
-ip domain-name dmp.gov.bd
-username admin secret {PW}
-crypto key generate rsa general-keys modulus 1024
-ip ssh version 2
-banner motd #Authorised DMP staff only#
-line con 0
- password {PW}
- login
-line vty 0 4
- login local
- transport input ssh
-"""
-
 CCC = f"""\
 ! CCC router - paste after: enable / configure terminal
 hostname CCC
@@ -106,7 +88,7 @@ router rip
  no passive-interface s0/3/0
  no passive-interface s0/3/1
  redistribute static metric 1
-{HARDEN}end
+end
 write memory
 """
 
@@ -114,27 +96,21 @@ DTC = f"""\
 ! DTC router - paste after: enable / configure terminal
 hostname DTC
 interface g0/0
- description DTC-LAN
  ip address {a(3,129)} {mask('DTC')}
  no shutdown
 interface g0/1
- description Backbone-Hub
  ip address {a(4,50)} {mask('HUB')}
  no shutdown
-interface g0/2
- shutdown
 interface s0/3/0
- description Leased-Line-to-GUL
  ip address {a(4,69)} {mask('DTC-GUL')}
  clock rate 2000000
  no shutdown
 interface s0/3/1
- description to-CCU (serial; CCU end is DCE)
  ip address {a(4,73)} {mask('DTC-CCU')}
  no shutdown
 ! 10 next-hop static routes; none use the Leased Line; last one is the recursive route to UTT LAN
 {routes(DTC_ROUTES)}
-{HARDEN}end
+end
 write memory
 """
 
@@ -142,28 +118,22 @@ GUL = f"""\
 ! GUL router - paste after: enable / configure terminal
 hostname GUL
 interface g0/0
- description GUL-LAN
  ip address {a(3,193)} {mask('GUL')}
  ip helper-address {a(3,132)}
  no shutdown
 interface g0/1
- description Backbone-Hub
  ip address {a(4,51)} {mask('HUB')}
  no shutdown
-interface g0/2
- shutdown
 interface s0/3/0
- description Leased-Line-to-DTC (DTC end is DCE)
  ip address {a(4,70)} {mask('DTC-GUL')}
  no shutdown
 interface s0/3/1
- description to-UTT
  ip address {a(4,77)} {mask('GUL-UTT')}
  clock rate 2000000
  no shutdown
 ! next-hop static routes, no default route; DTC LAN: primary over the Leased Line + floating backup via the Hub (AD 150)
 {routes(GUL_ROUTES)}
-{HARDEN}end
+end
 write memory
 """
 
@@ -194,14 +164,6 @@ Printer {a(3,194)} static. Both PCs DHCP: they get {a(3,202)}+ from the DTC serv
 ## Cabling / ports
 DTC: g0/0 LAN switch, g0/1 hub switch, s0/3/0 GUL s0/3/0 (Leased Line, DTC is DCE), s0/3/1 CCU s0/3/1 (serial, CCU is DCE).
 GUL: g0/0 LAN switch, g0/1 hub switch, s0/3/0 DTC (Leased Line, DTE), s0/3/1 UTT s0/3/0 (GUL is DCE).
-
-## Ask teammates
-- CCC owner: paste `CCC.txt` (its 7 statics + redistribution are what let DHQ/MOT reach DTC/GUL/UTT/CCU). CCC LAN printer {a(3,2)} / {mask('CCC')} / gw {a(3,1)}.
-- MOT: `ip dhcp excluded-address {a(3,1)} {a(3,9)}` / `ip dhcp pool CCC` / `network {nid('CCC')} {mask('CCC')}` / `default-router {a(3,1)}` / `dns-server {a(3,130)}`
-- UTT: s0/3/0 {a(4,78)} {mask('GUL-UTT')} (DTE), exit-interface routes to every remote network, `ip helper-address {a(0,2)}` on g0/0 (DTC's recursive route and GUL's UTT route need {a(4,78)} up)
-- CCU: `ip helper-address {a(3,132)}` on g0/0; s0/3/1 {a(4,74)} with `clock rate 2000000` (DCE); `ip route 0.0.0.0 0.0.0.0 {a(4,73)}`
-- DHQ/MOT: RIPv2 with `no auto-summary`; all DHCP pools hand out DNS {a(3,130)}
-- Everyone: agree port map above and the lab password
 
 ## Tests
 Local (the CCU / UTT routes install once those links are up):

@@ -25,14 +25,6 @@ Printer 60.60.3.194 static. Both PCs DHCP: they get 60.60.3.202+ from the DTC se
 DTC: g0/0 LAN switch, g0/1 hub switch, s0/3/0 GUL s0/3/0 (Leased Line, DTC is DCE), s0/3/1 CCU s0/3/1 (serial, CCU is DCE).
 GUL: g0/0 LAN switch, g0/1 hub switch, s0/3/0 DTC (Leased Line, DTE), s0/3/1 UTT s0/3/0 (GUL is DCE).
 
-## Ask teammates
-- CCC owner: paste `CCC.txt` (its 7 statics + redistribution are what let DHQ/MOT reach DTC/GUL/UTT/CCU). CCC LAN printer 60.60.3.2 / 255.255.255.128 / gw 60.60.3.1.
-- MOT: `ip dhcp excluded-address 60.60.3.1 60.60.3.9` / `ip dhcp pool CCC` / `network 60.60.3.0 255.255.255.128` / `default-router 60.60.3.1` / `dns-server 60.60.3.130`
-- UTT: s0/3/0 60.60.4.78 255.255.255.252 (DTE), exit-interface routes to every remote network, `ip helper-address 60.60.0.2` on g0/0 (DTC's recursive route and GUL's UTT route need 60.60.4.78 up)
-- CCU: `ip helper-address 60.60.3.132` on g0/0; s0/3/1 60.60.4.74 with `clock rate 2000000` (DCE); `ip route 0.0.0.0 0.0.0.0 60.60.4.73`
-- DHQ/MOT: RIPv2 with `no auto-summary`; all DHCP pools hand out DNS 60.60.3.130
-- Everyone: agree port map above and the lab password
-
 ## Tests
 Local (the CCU / UTT routes install once those links are up):
 - DTC `show ip route`: 10 `S`, UTT LAN via 60.60.4.78 (recursive, resolved through 60.60.4.51).

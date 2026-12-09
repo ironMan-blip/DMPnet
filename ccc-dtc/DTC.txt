@@ -1,22 +1,16 @@
 ! DTC router - paste after: enable / configure terminal
 hostname DTC
 interface g0/0
- description DTC-LAN
  ip address 60.60.3.129 255.255.255.192
  no shutdown
 interface g0/1
- description Backbone-Hub
  ip address 60.60.4.50 255.255.255.248
  no shutdown
-interface g0/2
- shutdown
 interface s0/3/0
- description Leased-Line-to-GUL
  ip address 60.60.4.69 255.255.255.252
  clock rate 2000000
  no shutdown
 interface s0/3/1
- description to-CCU (serial; CCU end is DCE)
  ip address 60.60.4.73 255.255.255.252
  no shutdown
 ! 10 next-hop static routes; none use the Leased Line; last one is the recursive route to UTT LAN
@@ -30,20 +24,5 @@ ip route 60.60.3.192 255.255.255.192 60.60.4.51
 ip route 60.60.4.76 255.255.255.252 60.60.4.51
 ip route 60.60.4.32 255.255.255.240 60.60.4.74
 ip route 60.60.4.0 255.255.255.224 60.60.4.78
-! --- hardening (drop this block if your Packet Tracer rejects it) ---
-service password-encryption
-enable secret ExamplePass1
-no ip domain-lookup
-ip domain-name dmp.gov.bd
-username admin secret ExamplePass1
-crypto key generate rsa general-keys modulus 1024
-ip ssh version 2
-banner motd #Authorised DMP staff only#
-line con 0
- password ExamplePass1
- login
-line vty 0 4
- login local
- transport input ssh
 end
 write memory

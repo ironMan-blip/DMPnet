@@ -1,22 +1,16 @@
 ! GUL router - paste after: enable / configure terminal
 hostname GUL
 interface g0/0
- description GUL-LAN
  ip address 60.60.3.193 255.255.255.192
  ip helper-address 60.60.3.132
  no shutdown
 interface g0/1
- description Backbone-Hub
  ip address 60.60.4.51 255.255.255.248
  no shutdown
-interface g0/2
- shutdown
 interface s0/3/0
- description Leased-Line-to-DTC (DTC end is DCE)
  ip address 60.60.4.70 255.255.255.252
  no shutdown
 interface s0/3/1
- description to-UTT
  ip address 60.60.4.77 255.255.255.252
  clock rate 2000000
  no shutdown
@@ -32,20 +26,5 @@ ip route 60.60.4.72 255.255.255.252 60.60.4.50
 ip route 60.60.4.0 255.255.255.224 60.60.4.78
 ip route 60.60.3.128 255.255.255.192 60.60.4.69
 ip route 60.60.3.128 255.255.255.192 60.60.4.50 150
-! --- hardening (drop this block if your Packet Tracer rejects it) ---
-service password-encryption
-enable secret ExamplePass1
-no ip domain-lookup
-ip domain-name dmp.gov.bd
-username admin secret ExamplePass1
-crypto key generate rsa general-keys modulus 1024
-ip ssh version 2
-banner motd #Authorised DMP staff only#
-line con 0
- password ExamplePass1
- login
-line vty 0 4
- login local
- transport input ssh
 end
 write memory

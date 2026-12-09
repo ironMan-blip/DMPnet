@@ -384,12 +384,11 @@ The script builds the CCC, DTC and GUL router configs and the server/test sheet 
 
 ```bash
 cd ccc-dtc
-python3 gen.py A B LABPASS
-# example: python3 gen.py 60 60 <your-lab-password>
+python3 gen.py A B
+# example: python3 gen.py 60 60
 ```
 
 - `A` = last two digits of Member 1's ID (`00` becomes `10`), `B` = Member 2's.
-- `LABPASS` = the shared lab password used in the hardening block.
 - It writes `CCC.txt`, `DTC.txt`, `GUL.txt` and `SERVERS_AND_TESTS.md` next to the script.
 
 Before writing, it checks with `assert`s that:
@@ -401,9 +400,8 @@ Before writing, it checks with `assert`s that:
 - Every next hop is on the Hub, the DTC–CCU link, or is UTT's 60.60.4.78 (recursive).
 - No two subnets overlap.
 
-To apply a config: on the router, run `enable`, `configure terminal`, then paste the file. Each config ends with `write memory`. The hardening block (SSH, passwords, banner) can be removed if Packet Tracer rejects it.
+To apply a config: on the router, run `enable`, `configure terminal`, then paste the file. Each config ends with `write memory`.
 
-> Note: `CCC.txt`, `DTC.txt` and `GUL.txt` contain the lab password in plain text. Do not share them outside the group.
 
 ## Testing and verification
 

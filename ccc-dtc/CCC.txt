@@ -36,20 +36,5 @@ router rip
  no passive-interface s0/3/0
  no passive-interface s0/3/1
  redistribute static metric 1
-! --- hardening (drop this block if your Packet Tracer rejects it) ---
-service password-encryption
-enable secret ExamplePass1
-no ip domain-lookup
-ip domain-name dmp.gov.bd
-username admin secret ExamplePass1
-crypto key generate rsa general-keys modulus 1024
-ip ssh version 2
-banner motd #Authorised DMP staff only#
-line con 0
- password ExamplePass1
- login
-line vty 0 4
- login local
- transport input ssh
 end
 write memory
