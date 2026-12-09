@@ -10,7 +10,7 @@ The project uses VLSM addressing, RIPv2, many kinds of static routes (next-hop, 
 
 | File | What it is |
 |---|---|
-| `421_project.pkt` | The Packet Tracer file with the full network |
+| `421_project_configured.pkt` | The Packet Tracer file with the full network |
 | `2. DMPNet The Dhaka Metropolitan Police Network.pdf` | The project brief (requirements and deliverables) |
 | `DMPNet Work Distribution.pdf` | Who does what in the 4-person group, the shared address plan and fixed rules |
 | `ccc-dtc/gen.py` | Script that generates the CCC and DTC router configs and a server/test sheet |
@@ -18,7 +18,7 @@ The project uses VLSM addressing, RIPv2, many kinds of static routes (next-hop, 
 | `ccc-dtc/DTC.txt` | Generated DTC router config (paste into the CLI) |
 | `ccc-dtc/SERVERS_AND_TESTS.md` | Generated settings for the DTC servers, DHCP pools, cabling and tests |
 
-Open `421_project.pkt` with Cisco Packet Tracer (8.x or later recommended).
+Open `421_project_configured.pkt` with Cisco Packet Tracer (8.x or later recommended).
 
 ## The seven units
 
@@ -52,15 +52,15 @@ Each unit has one router, one LAN switch, two PCs (they stand for all hosts) and
 - **Core Ring:** DHQ, CCC and MOT connect to each other with serial links.
 - **Backbone Hub:** CCC, DTC and GUL connect through one shared switch.
 - **Leased Line:** a direct serial point-to-point link between DTC and GUL.
-- **CCU** connects only to DTC (Ethernet). **UTT** connects only to GUL (serial).
+- **CCU** connects only to DTC (serial). **UTT** connects only to GUL (serial).
 
 ### Hardware and port map
 
 - Routers: Cisco 2911 with an HWIC-2T serial card (insert it with the router powered off).
 - `G0/0` = LAN on every router. `G0/1` = Backbone Hub on CCC, DTC and GUL.
-- Core Ring links, the Leased Line and GUL–UTT are serial. DTC–CCU is Ethernet: DTC `G0/2` to CCU `G0/1` (crossover cable).
-- CCC: `S0/0/0` to DHQ, `S0/0/1` to MOT. DTC: `S0/0/0` to GUL (Leased Line).
-- Set `clock rate 64000` on the DCE end of each serial cable.
+- Every router-to-router link except the Hub is serial (HWIC-2T in slot 3: `S0/3/0`, `S0/3/1`), DTC–CCU included.
+- DHQ `S0/3/0`–CCC `S0/3/0`, CCC `S0/3/1`–MOT `S0/3/0`, MOT `S0/3/1`–DHQ `S0/3/1`, DTC `S0/3/0`–GUL `S0/3/0` (Leased Line), GUL `S0/3/1`–UTT `S0/3/0`, CCU `S0/3/1`–DTC `S0/3/1`.
+- DCE ends (set `clock rate 2000000`): DHQ `S0/3/0`, CCC `S0/3/1`, MOT `S0/3/1`, DTC `S0/3/0`, GUL `S0/3/1`, CCU `S0/3/1`.
 
 ## Class diagram
 
@@ -69,7 +69,7 @@ A simple model of the whole project. Each unit class lists its LAN, router addre
 ```mermaid
 classDiagram
     class DMPNet {
-        base network 10.20.0.0/16
+        base network 60.60.0.0/16
         VLSM addressing
         RIPv2 core ring
         1 DNS and 2 mail domains
@@ -85,86 +85,86 @@ classDiagram
     }
     class DHQ {
         450 hosts
-        LAN 10.20.0.0/23
-        router 10.20.0.1
+        LAN 60.60.0.0/23
+        router 60.60.0.1
         RIPv2 only
-        DHCP 10.20.0.2 for DHQ and UTT
-        mail dmp.gov.bd 10.20.0.3
-        printer 10.20.0.4
+        DHCP 60.60.0.2 for DHQ and UTT
+        mail dmp.gov.bd 60.60.0.3
+        printer 60.60.0.4
     }
     class MOT {
         240 hosts
-        LAN 10.20.2.0/24
-        router 10.20.2.1
+        LAN 60.60.2.0/24
+        router 60.60.2.1
         RIPv2 only
         router DHCP for MOT and CCC
-        mail motijheel.gov.bd 10.20.2.2
-        printer 10.20.2.3
+        mail motijheel.gov.bd 60.60.2.2
+        printer 60.60.2.3
     }
     class CCC {
         110 hosts
-        LAN 10.20.3.0/25
-        router 10.20.3.1
+        LAN 60.60.3.0/25
+        router 60.60.3.1
         RIPv2 + 7 next-hop statics
         redistribute static into RIP
-        relay to 10.20.4.62
-        printer 10.20.3.2
+        relay to 60.60.4.62
+        printer 60.60.3.2
     }
     class DTC {
         58 hosts
-        LAN 10.20.3.128/26
-        router 10.20.3.129
+        LAN 60.60.3.128/26
+        router 60.60.3.129
         10 next-hop statics + 1 recursive
-        DNS 10.20.3.130
-        web 10.20.3.131
-        DHCP 10.20.3.132 for DTC GUL CCU
-        printer 10.20.3.133
+        DNS 60.60.3.130
+        web 60.60.3.131
+        DHCP 60.60.3.132 for DTC GUL CCU
+        printer 60.60.3.133
     }
     class GUL {
         50 hosts
-        LAN 10.20.3.192/26
-        router 10.20.3.193
+        LAN 60.60.3.192/26
+        router 60.60.3.193
         next-hop statics
         floating backup AD 150
-        relay to 10.20.3.132
-        printer 10.20.3.194
+        relay to 60.60.3.132
+        printer 60.60.3.194
     }
     class UTT {
         26 hosts
-        LAN 10.20.4.0/27
-        router 10.20.4.1
+        LAN 60.60.4.0/27
+        router 60.60.4.1
         exit-interface statics only
-        relay to 10.20.0.2
-        printer 10.20.4.2
+        relay to 60.60.0.2
+        printer 60.60.4.2
     }
     class CCU {
         12 hosts
-        LAN 10.20.4.32/28
-        router 10.20.4.33
-        one default route via 10.20.4.73
-        relay to 10.20.3.132
-        printer 10.20.4.34
+        LAN 60.60.4.32/28
+        router 60.60.4.33
+        one default route via 60.60.4.73
+        relay to 60.60.3.132
+        printer 60.60.4.34
     }
     class Link {
         type
         subnet /29 or /30
-        clock rate 64000 on DCE end
+        clock rate 2000000 on DCE end
     }
     class CoreRing {
-        DHQ-CCC 10.20.4.56/30
-        CCC-MOT 10.20.4.60/30
-        MOT-DHQ 10.20.4.64/30
+        DHQ-CCC 60.60.4.56/30
+        CCC-MOT 60.60.4.60/30
+        MOT-DHQ 60.60.4.64/30
         serial, RIPv2
     }
     class BackboneHub {
-        10.20.4.48/29
+        60.60.4.48/29
         CCC .49 DTC .50 GUL .51
         shared switch, G0/1
     }
     class PointToPoint {
-        Leased Line DTC-GUL 10.20.4.68/30
-        DTC-CCU 10.20.4.72/30 Ethernet
-        GUL-UTT 10.20.4.76/30 serial
+        Leased Line DTC-GUL 60.60.4.68/30
+        DTC-CCU 60.60.4.72/30 serial
+        GUL-UTT 60.60.4.76/30 serial
     }
 
     DMPNet "1" *-- "7" Unit
@@ -201,7 +201,7 @@ The base network comes from the group's student IDs:
 - Second octet = last two digits of Member 2's ID.
 - Prefix `/16`.
 
-This build uses **10.20.0.0/16**. Below, `A.B` means `10.20`.
+This build uses **60.60.0.0/16**. Member IDs 23201460 and 21241060 give A = 60, B = 60. Below, `A.B` means `60.60`.
 
 ### VLSM plan
 
@@ -209,108 +209,108 @@ Blocks are given in the order the brief requires: unit LANs (largest first), the
 
 | Network | Hosts | Prefix | Network | Mask | Router (first usable) | Other static addresses |
 |---|---|---|---|---|---|---|
-| DHQ LAN | 450 | /23 | 10.20.0.0 | 255.255.254.0 | .0.1 | DHCP server .0.2, mail server .0.3, printer .0.4 |
-| MOT LAN | 240 | /24 | 10.20.2.0 | 255.255.255.0 | .2.1 | mail server .2.2, printer .2.3 |
-| CCC LAN | 110 | /25 | 10.20.3.0 | 255.255.255.128 | .3.1 | printer .3.2 |
-| DTC LAN | 58 | /26 | 10.20.3.128 | 255.255.255.192 | .3.129 | DNS .3.130, web .3.131, DHCP .3.132, printer .3.133 |
-| GUL LAN | 50 | /26 | 10.20.3.192 | 255.255.255.192 | .3.193 | printer .3.194 |
-| UTT LAN | 26 | /27 | 10.20.4.0 | 255.255.255.224 | .4.1 | printer .4.2 |
-| CCU LAN | 12 | /28 | 10.20.4.32 | 255.255.255.240 | .4.33 | printer .4.34 |
-| Backbone Hub | 3 | /29 | 10.20.4.48 | 255.255.255.248 | CCC .49, DTC .50, GUL .51 | – |
-| DHQ–CCC | 2 | /30 | 10.20.4.56 | 255.255.255.252 | DHQ .57, CCC .58 | – |
-| CCC–MOT | 2 | /30 | 10.20.4.60 | 255.255.255.252 | CCC .61, MOT .62 | – |
-| MOT–DHQ | 2 | /30 | 10.20.4.64 | 255.255.255.252 | MOT .65, DHQ .66 | – |
-| DTC–GUL (Leased Line) | 2 | /30 | 10.20.4.68 | 255.255.255.252 | DTC .69, GUL .70 | – |
-| DTC–CCU | 2 | /30 | 10.20.4.72 | 255.255.255.252 | DTC .73, CCU .74 | – |
-| GUL–UTT | 2 | /30 | 10.20.4.76 | 255.255.255.252 | GUL .77, UTT .78 | – |
+| DHQ LAN | 450 | /23 | 60.60.0.0 | 255.255.254.0 | .0.1 | DHCP server .0.2, mail server .0.3, printer .0.4 |
+| MOT LAN | 240 | /24 | 60.60.2.0 | 255.255.255.0 | .2.1 | mail server .2.2, printer .2.3 |
+| CCC LAN | 110 | /25 | 60.60.3.0 | 255.255.255.128 | .3.1 | printer .3.2 |
+| DTC LAN | 58 | /26 | 60.60.3.128 | 255.255.255.192 | .3.129 | DNS .3.130, web .3.131, DHCP .3.132, printer .3.133 |
+| GUL LAN | 50 | /26 | 60.60.3.192 | 255.255.255.192 | .3.193 | printer .3.194 |
+| UTT LAN | 26 | /27 | 60.60.4.0 | 255.255.255.224 | .4.1 | printer .4.2 |
+| CCU LAN | 12 | /28 | 60.60.4.32 | 255.255.255.240 | .4.33 | printer .4.34 |
+| Backbone Hub | 3 | /29 | 60.60.4.48 | 255.255.255.248 | CCC .49, DTC .50, GUL .51 | – |
+| DHQ–CCC | 2 | /30 | 60.60.4.56 | 255.255.255.252 | DHQ .57, CCC .58 | – |
+| CCC–MOT | 2 | /30 | 60.60.4.60 | 255.255.255.252 | CCC .61, MOT .62 | – |
+| MOT–DHQ | 2 | /30 | 60.60.4.64 | 255.255.255.252 | MOT .65, DHQ .66 | – |
+| DTC–GUL (Leased Line) | 2 | /30 | 60.60.4.68 | 255.255.255.252 | DTC .69, GUL .70 | – |
+| DTC–CCU | 2 | /30 | 60.60.4.72 | 255.255.255.252 | DTC .73, CCU .74 | – |
+| GUL–UTT | 2 | /30 | 60.60.4.76 | 255.255.255.252 | GUL .77, UTT .78 | – |
 
 ### VLSM tree
 
 ```
-10.20.0.0/16
-└── 10.20.0.0/21
-    ├── 10.20.0.0/22
-    │   ├── 10.20.0.0/23 ............ DHQ LAN
-    │   └── 10.20.2.0/23
-    │       ├── 10.20.2.0/24 ........ MOT LAN
-    │       └── 10.20.3.0/24
-    │           ├── 10.20.3.0/25 .... CCC LAN
-    │           └── 10.20.3.128/25
-    │               ├── 10.20.3.128/26 ... DTC LAN
-    │               └── 10.20.3.192/26 ... GUL LAN
-    └── 10.20.4.0/22
-        └── 10.20.4.0/24
-            └── 10.20.4.0/25
-                ├── 10.20.4.0/26
-                │   ├── 10.20.4.0/27 ......... UTT LAN
-                │   └── 10.20.4.32/27
-                │       ├── 10.20.4.32/28 .... CCU LAN
-                │       └── 10.20.4.48/28
-                │           ├── 10.20.4.48/29 ... Backbone Hub
-                │           └── 10.20.4.56/29
-                │               ├── 10.20.4.56/30 ... DHQ–CCC
-                │               └── 10.20.4.60/30 ... CCC–MOT
-                └── 10.20.4.64/26
-                    └── 10.20.4.64/27
-                        └── 10.20.4.64/28
-                            ├── 10.20.4.64/29
-                            │   ├── 10.20.4.64/30 ... MOT–DHQ
-                            │   └── 10.20.4.68/30 ... DTC–GUL
-                            └── 10.20.4.72/29
-                                ├── 10.20.4.72/30 ... DTC–CCU
-                                └── 10.20.4.76/30 ... GUL–UTT
+60.60.0.0/16
+└── 60.60.0.0/21
+    ├── 60.60.0.0/22
+    │   ├── 60.60.0.0/23 ............ DHQ LAN
+    │   └── 60.60.2.0/23
+    │       ├── 60.60.2.0/24 ........ MOT LAN
+    │       └── 60.60.3.0/24
+    │           ├── 60.60.3.0/25 .... CCC LAN
+    │           └── 60.60.3.128/25
+    │               ├── 60.60.3.128/26 ... DTC LAN
+    │               └── 60.60.3.192/26 ... GUL LAN
+    └── 60.60.4.0/22
+        └── 60.60.4.0/24
+            └── 60.60.4.0/25
+                ├── 60.60.4.0/26
+                │   ├── 60.60.4.0/27 ......... UTT LAN
+                │   └── 60.60.4.32/27
+                │       ├── 60.60.4.32/28 .... CCU LAN
+                │       └── 60.60.4.48/28
+                │           ├── 60.60.4.48/29 ... Backbone Hub
+                │           └── 60.60.4.56/29
+                │               ├── 60.60.4.56/30 ... DHQ–CCC
+                │               └── 60.60.4.60/30 ... CCC–MOT
+                └── 60.60.4.64/26
+                    └── 60.60.4.64/27
+                        └── 60.60.4.64/28
+                            ├── 60.60.4.64/29
+                            │   ├── 60.60.4.64/30 ... MOT–DHQ
+                            │   └── 60.60.4.68/30 ... DTC–GUL
+                            └── 60.60.4.72/29
+                                ├── 60.60.4.72/30 ... DTC–CCU
+                                └── 60.60.4.76/30 ... GUL–UTT
 ```
 
-Unused branches (free) start at 10.20.4.80. The tree skips the unused /17–/20 levels above 10.20.0.0/21.
+Unused branches (free) start at 60.60.4.80. The tree skips the unused /17–/20 levels above 60.60.0.0/21.
 
 ### Address rules
 
 - PCs get their addresses from DHCP.
-- Servers, routers and printers use static addresses. Servers use DNS `10.20.3.130`.
+- Servers, routers and printers use static addresses. Servers use DNS `60.60.3.130`.
 - A router's LAN interface uses the first usable address of its subnet.
-- DHCP pools start at offset `.10` so they never give out a static address. Every pool gives DNS `10.20.3.130`.
+- DHCP pools start at offset `.10` so they never give out a static address. Every pool gives DNS `60.60.3.130`.
 
 ## Services
 
 | Service | Host | Address | Notes |
 |---|---|---|---|
-| DNS (only one) | DTC | 10.20.3.130 | Every device uses it |
-| Web `www.portal.dmp.gov.bd` | DTC | 10.20.3.131 | Homepage: "Dhaka Metropolitan Police Portal Online" |
-| Mail `mail.dmp.gov.bd` | DHQ | 10.20.0.3 | At least 2 accounts, e.g. `commissioner1@dmp.gov.bd` |
-| Mail `mail.motijheel.gov.bd` | MOT | 10.20.2.2 | At least 2 accounts, e.g. `officer1@motijheel.gov.bd` |
-| DHCP server | DHQ | 10.20.0.2 | Pools for DHQ LAN and UTT LAN |
-| DHCP server | DTC | 10.20.3.132 | Pools for DTC, GUL and CCU LANs |
-| DHCP (router) | MOT router | 10.20.4.62 / 10.20.2.1 | Pools for MOT LAN and CCC LAN |
+| DNS (only one) | DTC | 60.60.3.130 | Every device uses it |
+| Web `www.portal.dmp.gov.bd` | DTC | 60.60.3.131 | Homepage: "Dhaka Metropolitan Police Portal Online" |
+| Mail `mail.dmp.gov.bd` | DHQ | 60.60.0.3 | At least 2 accounts, e.g. `commissioner1@dmp.gov.bd` |
+| Mail `mail.motijheel.gov.bd` | MOT | 60.60.2.2 | At least 2 accounts, e.g. `officer1@motijheel.gov.bd` |
+| DHCP server | DHQ | 60.60.0.2 | Pools for DHQ LAN and UTT LAN |
+| DHCP server | DTC | 60.60.3.132 | Pools for DTC, GUL and CCU LANs |
+| DHCP (router) | MOT router | 60.60.4.62 / 60.60.2.1 | Pools for MOT LAN and CCC LAN |
 
 ### DNS records
 
 | Name | Type | Address |
 |---|---|---|
-| `www.portal.dmp.gov.bd` | A | 10.20.3.131 |
-| `mail.dmp.gov.bd` | A | 10.20.0.3 |
-| `mail.motijheel.gov.bd` | A | 10.20.2.2 |
+| `www.portal.dmp.gov.bd` | A | 60.60.3.131 |
+| `mail.dmp.gov.bd` | A | 60.60.0.3 |
+| `mail.motijheel.gov.bd` | A | 60.60.2.2 |
 
-If cross-domain mail fails, also add `dmp.gov.bd` → 10.20.0.3 and `motijheel.gov.bd` → 10.20.2.2.
+If cross-domain mail fails, also add `dmp.gov.bd` → 60.60.0.3 and `motijheel.gov.bd` → 60.60.2.2.
 
 ### DHCP
 
 | LAN | Served by | Relay (`ip helper-address`) |
 |---|---|---|
 | DHQ | DHQ DHCP server | – |
-| UTT | DHQ DHCP server | UTT router → 10.20.0.2 |
+| UTT | DHQ DHCP server | UTT router → 60.60.0.2 |
 | MOT | MOT router | – |
-| CCC | MOT router | CCC router → 10.20.4.62 |
+| CCC | MOT router | CCC router → 60.60.4.62 |
 | DTC | DTC DHCP server | – |
-| GUL | DTC DHCP server | GUL router → 10.20.3.132 |
-| CCU | DTC DHCP server | CCU router → 10.20.3.132 |
+| GUL | DTC DHCP server | GUL router → 60.60.3.132 |
+| CCU | DTC DHCP server | CCU router → 60.60.3.132 |
 
 DTC server pools:
 
 | Pool | Gateway | Start IP | Mask | Max users |
 |---|---|---|---|---|
-| DTC | 10.20.3.129 | 10.20.3.138 | 255.255.255.192 | 53 |
-| GUL | 10.20.3.193 | 10.20.3.202 | 255.255.255.192 | 53 |
-| CCU | 10.20.4.33 | 10.20.4.42 | 255.255.255.240 | 5 |
+| DTC | 60.60.3.129 | 60.60.3.138 | 255.255.255.192 | 53 |
+| GUL | 60.60.3.193 | 60.60.3.202 | 255.255.255.192 | 53 |
+| CCU | 60.60.4.33 | 60.60.4.42 | 255.255.255.240 | 5 |
 
 ## Routing
 
@@ -319,10 +319,10 @@ DTC server pools:
 | DHQ | RIPv2 only (no static routes) |
 | MOT | RIPv2 only (no static routes) |
 | CCC | RIPv2 + 7 next-hop static routes to the DTC/GUL side, redistributed into RIPv2 |
-| DTC | 10 next-hop static routes over the Hub/CCU link (none over the Leased Line); UTT LAN by a recursive route via 10.20.4.78 |
+| DTC | 10 next-hop static routes over the Hub/CCU link (none over the Leased Line); UTT LAN by a recursive route via 60.60.4.78 |
 | GUL | Next-hop static routes; DTC LAN over the Leased Line (primary) + floating backup via the Hub (AD 150) |
 | UTT | Exit-interface static routes only (no next-hop IP) |
-| CCU | One default static route via DTC (10.20.4.73) |
+| CCU | One default static route via DTC (60.60.4.73) |
 
 Rules from the brief:
 
@@ -334,47 +334,47 @@ Rules from the brief:
 ### CCC static routes
 
 ```
-ip route 10.20.3.128 255.255.255.192 10.20.4.50   ! DTC LAN
-ip route 10.20.4.32  255.255.255.240 10.20.4.50   ! CCU LAN
-ip route 10.20.4.72  255.255.255.252 10.20.4.50   ! DTC-CCU
-ip route 10.20.4.68  255.255.255.252 10.20.4.50   ! DTC-GUL
-ip route 10.20.3.192 255.255.255.192 10.20.4.51   ! GUL LAN
-ip route 10.20.4.0   255.255.255.224 10.20.4.51   ! UTT LAN
-ip route 10.20.4.76  255.255.255.252 10.20.4.51   ! GUL-UTT
+ip route 60.60.3.128 255.255.255.192 60.60.4.50   ! DTC LAN
+ip route 60.60.4.32  255.255.255.240 60.60.4.50   ! CCU LAN
+ip route 60.60.4.72  255.255.255.252 60.60.4.50   ! DTC-CCU
+ip route 60.60.4.68  255.255.255.252 60.60.4.50   ! DTC-GUL
+ip route 60.60.3.192 255.255.255.192 60.60.4.51   ! GUL LAN
+ip route 60.60.4.0   255.255.255.224 60.60.4.51   ! UTT LAN
+ip route 60.60.4.76  255.255.255.252 60.60.4.51   ! GUL-UTT
 router rip
  version 2
  no auto-summary
- network 10.0.0.0
+ network 60.0.0.0
  redistribute static metric 1
 ```
 
 ### DTC static routes
 
 ```
-ip route 10.20.0.0   255.255.254.0   10.20.4.49   ! DHQ LAN
-ip route 10.20.2.0   255.255.255.0   10.20.4.49   ! MOT LAN
-ip route 10.20.3.0   255.255.255.128 10.20.4.49   ! CCC LAN
-ip route 10.20.4.56  255.255.255.252 10.20.4.49   ! DHQ-CCC
-ip route 10.20.4.60  255.255.255.252 10.20.4.49   ! CCC-MOT
-ip route 10.20.4.64  255.255.255.252 10.20.4.49   ! MOT-DHQ
-ip route 10.20.3.192 255.255.255.192 10.20.4.51   ! GUL LAN
-ip route 10.20.4.76  255.255.255.252 10.20.4.51   ! GUL-UTT
-ip route 10.20.4.32  255.255.255.240 10.20.4.74   ! CCU LAN
-ip route 10.20.4.0   255.255.255.224 10.20.4.78   ! UTT LAN (recursive)
+ip route 60.60.0.0   255.255.254.0   60.60.4.49   ! DHQ LAN
+ip route 60.60.2.0   255.255.255.0   60.60.4.49   ! MOT LAN
+ip route 60.60.3.0   255.255.255.128 60.60.4.49   ! CCC LAN
+ip route 60.60.4.56  255.255.255.252 60.60.4.49   ! DHQ-CCC
+ip route 60.60.4.60  255.255.255.252 60.60.4.49   ! CCC-MOT
+ip route 60.60.4.64  255.255.255.252 60.60.4.49   ! MOT-DHQ
+ip route 60.60.3.192 255.255.255.192 60.60.4.51   ! GUL LAN
+ip route 60.60.4.76  255.255.255.252 60.60.4.51   ! GUL-UTT
+ip route 60.60.4.32  255.255.255.240 60.60.4.74   ! CCU LAN
+ip route 60.60.4.0   255.255.255.224 60.60.4.78   ! UTT LAN (recursive)
 ```
 
 ### Other route examples
 
 ```
 ! GUL: primary over the Leased Line, floating backup over the Hub
-ip route 10.20.3.128 255.255.255.192 10.20.4.69
-ip route 10.20.3.128 255.255.255.192 10.20.4.50 150
+ip route 60.60.3.128 255.255.255.192 60.60.4.69
+ip route 60.60.3.128 255.255.255.192 60.60.4.50 150
 
 ! UTT: exit-interface routes (one per remote network)
-ip route 10.20.0.0 255.255.254.0 Serial0/0/0
+ip route 60.60.0.0 255.255.254.0 Serial0/0/0
 
 ! CCU: default route
-ip route 0.0.0.0 0.0.0.0 10.20.4.73
+ip route 0.0.0.0 0.0.0.0 60.60.4.73
 ```
 
 ## Config generator (`ccc-dtc/gen.py`)
@@ -384,7 +384,7 @@ The script builds the CCC and DTC router configs and the server/test sheet from 
 ```bash
 cd ccc-dtc
 python3 gen.py A B LABPASS
-# example: python3 gen.py 10 20 <your-lab-password>
+# example: python3 gen.py 60 60 <your-lab-password>
 ```
 
 - `A` = last two digits of Member 1's ID (`00` becomes `10`), `B` = Member 2's.
@@ -396,7 +396,7 @@ Before writing, it checks with `assert`s that:
 - CCC has exactly 7 routes and DTC exactly 10, and together they cover every non-connected network.
 - No route points at a directly connected network.
 - DTC never uses the Leased Line.
-- Every next hop is on the Hub, the DTC–CCU link, or is UTT's 10.20.4.78 (recursive).
+- Every next hop is on the Hub, the DTC–CCU link, or is UTT's 60.60.4.78 (recursive).
 - No two subnets overlap.
 
 To apply a config: on the router, run `enable`, `configure terminal`, then paste the file. Each config ends with `write memory`. The hardening block (SSH, passwords, banner) can be removed if Packet Tracer rejects it.
@@ -413,9 +413,9 @@ To apply a config: on the router, run `enable`, `configure terminal`, then paste
 
 Useful checks:
 
-- CCC `show ip route` shows 7 `S` routes. DTC shows 10 `S` routes, with the UTT LAN via 10.20.4.78.
-- A DTC PC `ipconfig` gives 10.20.3.138 or higher.
-- `traceroute 10.20.4.1` from DTC goes through 10.20.4.51.
+- CCC `show ip route` shows 7 `S` routes. DTC shows 10 `S` routes, with the UTT LAN via 60.60.4.78.
+- A DTC PC `ipconfig` gives 60.60.3.138 or higher.
+- `traceroute 60.60.4.1` from DTC goes through 60.60.4.51.
 
 ## Work distribution (4 members)
 

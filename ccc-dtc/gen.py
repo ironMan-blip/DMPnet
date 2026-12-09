@@ -25,7 +25,7 @@ CCC_ROUTES = [("DTC", a(4, 50)), ("CCU", a(4, 50)), ("DTC-CCU", a(4, 50)), ("DTC
               ("GUL", a(4, 51)), ("UTT", a(4, 51)), ("GUL-UTT", a(4, 51))]
 DTC_ROUTES = [("DHQ", a(4, 49)), ("MOT", a(4, 49)), ("CCC", a(4, 49)), ("DHQ-CCC", a(4, 49)),
               ("CCC-MOT", a(4, 49)), ("MOT-DHQ", a(4, 49)), ("GUL", a(4, 51)), ("GUL-UTT", a(4, 51)),
-              ("CCU", a(4, 74)),  # CCU is only reachable over g0/2, not the Hub
+              ("CCU", a(4, 74)),  # CCU is only reachable over s0/3/1, not the Hub
               ("UTT", a(4, 78))]  # recursive: resolves through the GUL-UTT route above
 
 # --- self-checks: every non-connected network covered exactly once, nothing connected routed ---
@@ -74,17 +74,17 @@ interface g0/1
  description Backbone-Hub
  ip address {a(4,49)} {mask('HUB')}
  no shutdown
-interface s0/0/0
+interface s0/3/0
  description to-DHQ
  ip address {a(4,58)} {mask('DHQ-CCC')}
  no shutdown
-interface s0/0/1
+interface s0/3/1
  description to-MOT
  ip address {a(4,61)} {mask('CCC-MOT')}
  no shutdown
 interface g0/2
  shutdown
-! clock rate 64000 on the serial ends that are DCE (look for the clock icon on the cable)
+! CCC s0/3/1 (to MOT) is DCE: clock rate already set in the pkt
 ! 7 next-hop static routes to the DTC/GUL side
 {routes(CCC_ROUTES)}
 router rip
@@ -92,8 +92,8 @@ router rip
  no auto-summary
  network {A}.0.0.0
  passive-interface default
- no passive-interface s0/0/0
- no passive-interface s0/0/1
+ no passive-interface s0/3/0
+ no passive-interface s0/3/1
  redistribute static metric 1
 {HARDEN}end
 write memory
@@ -111,16 +111,16 @@ interface g0/1
  ip address {a(4,50)} {mask('HUB')}
  no shutdown
 interface g0/2
- description to-CCU (crossover cable to CCU g0/1)
- ip address {a(4,73)} {mask('DTC-CCU')}
- no shutdown
-interface s0/0/0
+ shutdown
+interface s0/3/0
  description Leased-Line-to-GUL
  ip address {a(4,69)} {mask('DTC-GUL')}
+ clock rate 2000000
  no shutdown
-interface s0/0/1
- shutdown
-! clock rate 64000 on s0/0/0 only if this end is DCE
+interface s0/3/1
+ description to-CCU (serial; CCU end is DCE)
+ ip address {a(4,73)} {mask('DTC-CCU')}
+ no shutdown
 ! 10 next-hop static routes; none use the Leased Line; last one is the recursive route to UTT LAN
 {routes(DTC_ROUTES)}
 {HARDEN}end
@@ -152,18 +152,17 @@ DNS A records: `www.portal.dmp.gov.bd` -> {a(3,131)}, `mail.dmp.gov.bd` -> {a(0,
 Printer {a(3,2)} / {mask('CCC')} / gw {a(3,1)} / DNS {a(3,130)}. Both PCs DHCP (use temporary static IPs until MOT's pool exists, then set back to DHCP).
 
 ## Cabling / ports
-CCC: g0/0 LAN switch, g0/1 hub switch, s0/0/0 DHQ, s0/0/1 MOT.  DTC: g0/0 LAN switch, g0/1 hub switch, g0/2 CCU g0/1 (**crossover**), s0/0/0 GUL (Leased Line).
-Insert HWIC-2T with the router powered off.
+CCC: g0/0 LAN switch, g0/1 hub switch, s0/3/0 DHQ, s0/3/1 MOT (DCE).  DTC: g0/0 LAN switch, g0/1 hub switch, s0/3/0 GUL (Leased Line, DCE), s0/3/1 CCU s0/3/1 (serial, CCU is DCE).
 
 ## Ask teammates
 - MOT: `ip dhcp excluded-address {a(3,1)} {a(3,9)}` / `ip dhcp pool CCC` / `network {nid('CCC')} {mask('CCC')}` / `default-router {a(3,1)}` / `dns-server {a(3,130)}`
 - GUL: `ip helper-address {a(3,132)}` on g0/0; routes to everything; link {a(4,78)} up (DTC's recursive route needs it)
-- CCU: `ip helper-address {a(3,132)}` on g0/0; `ip route 0.0.0.0 0.0.0.0 {a(4,73)}`
+- CCU: `ip helper-address {a(3,132)}` on g0/0; s0/3/1 {a(4,74)} with `clock rate 2000000` (DCE); `ip route 0.0.0.0 0.0.0.0 {a(4,73)}`
 - DHQ/MOT: RIPv2 with `no auto-summary`; all DHCP pools hand out DNS {a(3,130)}
-- Everyone: agree port map (CCC s0/0/0=DHQ, s0/0/1=MOT; DTC s0/0/0=GUL) and the lab password
+- Everyone: agree port map (CCC s0/3/0=DHQ, s0/3/1=MOT; DTC s0/3/0=GUL, s0/3/1=CCU) and the lab password
 
 ## Tests
-Local (before merge; plug a dummy device into DTC g0/2 so the CCU route installs):
+Local (the CCU route installs once CCU s0/3/1 is up):
 - CCC `show ip route`: 7 `S`. DTC `show ip route`: 10 `S`, UTT route via {a(4,78)} recursive.
 - DTC PC: `ipconfig` gives {a(3,138)}+, `ping {a(3,130)}`, browser `www.portal.dmp.gov.bd`.
 After merge: `traceroute {a(4,1)}` from DTC goes via {a(4,51)}; web page opens by name from a PC in all 7 units; ping twice (first ping hits ARP).

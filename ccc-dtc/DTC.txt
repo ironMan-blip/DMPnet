@@ -2,34 +2,34 @@
 hostname DTC
 interface g0/0
  description DTC-LAN
- ip address 10.20.3.129 255.255.255.192
+ ip address 60.60.3.129 255.255.255.192
  no shutdown
 interface g0/1
  description Backbone-Hub
- ip address 10.20.4.50 255.255.255.248
+ ip address 60.60.4.50 255.255.255.248
  no shutdown
 interface g0/2
- description to-CCU (crossover cable to CCU g0/1)
- ip address 10.20.4.73 255.255.255.252
- no shutdown
-interface s0/0/0
- description Leased-Line-to-GUL
- ip address 10.20.4.69 255.255.255.252
- no shutdown
-interface s0/0/1
  shutdown
-! clock rate 64000 on s0/0/0 only if this end is DCE
+interface s0/3/0
+ description Leased-Line-to-GUL
+ ip address 60.60.4.69 255.255.255.252
+ clock rate 2000000
+ no shutdown
+interface s0/3/1
+ description to-CCU (serial; CCU end is DCE)
+ ip address 60.60.4.73 255.255.255.252
+ no shutdown
 ! 10 next-hop static routes; none use the Leased Line; last one is the recursive route to UTT LAN
-ip route 10.20.0.0 255.255.254.0 10.20.4.49
-ip route 10.20.2.0 255.255.255.0 10.20.4.49
-ip route 10.20.3.0 255.255.255.128 10.20.4.49
-ip route 10.20.4.56 255.255.255.252 10.20.4.49
-ip route 10.20.4.60 255.255.255.252 10.20.4.49
-ip route 10.20.4.64 255.255.255.252 10.20.4.49
-ip route 10.20.3.192 255.255.255.192 10.20.4.51
-ip route 10.20.4.76 255.255.255.252 10.20.4.51
-ip route 10.20.4.32 255.255.255.240 10.20.4.74
-ip route 10.20.4.0 255.255.255.224 10.20.4.78
+ip route 60.60.0.0 255.255.254.0 60.60.4.49
+ip route 60.60.2.0 255.255.255.0 60.60.4.49
+ip route 60.60.3.0 255.255.255.128 60.60.4.49
+ip route 60.60.4.56 255.255.255.252 60.60.4.49
+ip route 60.60.4.60 255.255.255.252 60.60.4.49
+ip route 60.60.4.64 255.255.255.252 60.60.4.49
+ip route 60.60.3.192 255.255.255.192 60.60.4.51
+ip route 60.60.4.76 255.255.255.252 60.60.4.51
+ip route 60.60.4.32 255.255.255.240 60.60.4.74
+ip route 60.60.4.0 255.255.255.224 60.60.4.78
 ! --- hardening (drop this block if your Packet Tracer rejects it) ---
 service password-encryption
 enable secret ExamplePass1

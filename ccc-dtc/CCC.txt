@@ -2,39 +2,39 @@
 hostname CCC
 interface g0/0
  description CCC-LAN
- ip address 10.20.3.1 255.255.255.128
- ip helper-address 10.20.4.62
+ ip address 60.60.3.1 255.255.255.128
+ ip helper-address 60.60.4.62
  no shutdown
 interface g0/1
  description Backbone-Hub
- ip address 10.20.4.49 255.255.255.248
+ ip address 60.60.4.49 255.255.255.248
  no shutdown
-interface s0/0/0
+interface s0/3/0
  description to-DHQ
- ip address 10.20.4.58 255.255.255.252
+ ip address 60.60.4.58 255.255.255.252
  no shutdown
-interface s0/0/1
+interface s0/3/1
  description to-MOT
- ip address 10.20.4.61 255.255.255.252
+ ip address 60.60.4.61 255.255.255.252
  no shutdown
 interface g0/2
  shutdown
-! clock rate 64000 on the serial ends that are DCE (look for the clock icon on the cable)
+! CCC s0/3/1 (to MOT) is DCE: clock rate already set in the pkt
 ! 7 next-hop static routes to the DTC/GUL side
-ip route 10.20.3.128 255.255.255.192 10.20.4.50
-ip route 10.20.4.32 255.255.255.240 10.20.4.50
-ip route 10.20.4.72 255.255.255.252 10.20.4.50
-ip route 10.20.4.68 255.255.255.252 10.20.4.50
-ip route 10.20.3.192 255.255.255.192 10.20.4.51
-ip route 10.20.4.0 255.255.255.224 10.20.4.51
-ip route 10.20.4.76 255.255.255.252 10.20.4.51
+ip route 60.60.3.128 255.255.255.192 60.60.4.50
+ip route 60.60.4.32 255.255.255.240 60.60.4.50
+ip route 60.60.4.72 255.255.255.252 60.60.4.50
+ip route 60.60.4.68 255.255.255.252 60.60.4.50
+ip route 60.60.3.192 255.255.255.192 60.60.4.51
+ip route 60.60.4.0 255.255.255.224 60.60.4.51
+ip route 60.60.4.76 255.255.255.252 60.60.4.51
 router rip
  version 2
  no auto-summary
- network 10.0.0.0
+ network 60.0.0.0
  passive-interface default
- no passive-interface s0/0/0
- no passive-interface s0/0/1
+ no passive-interface s0/3/0
+ no passive-interface s0/3/1
  redistribute static metric 1
 ! --- hardening (drop this block if your Packet Tracer rejects it) ---
 service password-encryption
