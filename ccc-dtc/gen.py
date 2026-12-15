@@ -58,6 +58,7 @@ def routes(tbl):
 CCC = f"""\
 ! CCC router - paste after: enable / configure terminal
 hostname CCC
+ip name-server {a(3,130)}
 interface g0/0
  description CCC-LAN
  ip address {a(3,1)} {mask('CCC')}
@@ -95,6 +96,7 @@ write memory
 DTC = f"""\
 ! DTC router - paste after: enable / configure terminal
 hostname DTC
+ip name-server {a(3,130)}
 interface g0/0
  ip address {a(3,129)} {mask('DTC')}
  no shutdown
@@ -117,6 +119,7 @@ write memory
 GUL = f"""\
 ! GUL router - paste after: enable / configure terminal
 hostname GUL
+ip name-server {a(3,130)}
 interface g0/0
  ip address {a(3,193)} {mask('GUL')}
  ip helper-address {a(3,132)}

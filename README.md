@@ -268,7 +268,8 @@ Unused branches (free) start at 60.60.4.80. The tree skips the unused /17–/20 
 ### Address rules
 
 - PCs get their addresses from DHCP.
-- Servers, routers and printers use static addresses. Servers use DNS `60.60.3.130`.
+- Servers, routers and printers use static addresses. Servers, printers and all seven routers (`ip name-server 60.60.3.130`) use DNS `60.60.3.130`.
+- Switches have no IP address: the brief gives addresses only to PCs, servers, routers and printers.
 - A router's LAN interface uses the first usable address of its subnet.
 - DHCP pools start after the last static address, so they never give out a static address and each LAN has room for its host count (UTT and CCU pools are 28 and 12; the DHQ, MOT, CCC and GUL pools start at offset `.10`). Every pool gives DNS `60.60.3.130`.
 
