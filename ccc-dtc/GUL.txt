@@ -1,5 +1,6 @@
 ! GUL router - paste after: enable / configure terminal
 hostname GUL
+ip name-server 60.60.3.130
 interface g0/0
  ip address 60.60.3.193 255.255.255.192
  ip helper-address 60.60.3.132

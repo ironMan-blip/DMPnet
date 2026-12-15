@@ -1,5 +1,6 @@
 ! CCC router - paste after: enable / configure terminal
 hostname CCC
+ip name-server 60.60.3.130
 interface g0/0
  description CCC-LAN
  ip address 60.60.3.1 255.255.255.128
