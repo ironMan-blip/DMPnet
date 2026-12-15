@@ -154,9 +154,9 @@ DNS A records: `www.portal.dmp.gov.bd` -> {a(3,131)}, `mail.dmp.gov.bd` -> {a(0,
 ## DHCP pools on {a(3,132)} (edit serverPool into the first one; DNS {a(3,130)} in all)
 | Pool | Gateway | Start IP | Mask | Max users |
 |---|---|---|---|---|
-| DTC | {a(3,129)} | {a(3,138)} | {mask('DTC')} | 53 |
+| DTC | {a(3,129)} | {a(3,134)} | {mask('DTC')} | 57 |
 | GUL | {a(3,193)} | {a(3,202)} | {mask('GUL')} | 53 |
-| CCU | {a(4,33)} | {a(4,42)} | {mask('CCU')} | 5 |
+| CCU | {a(4,33)} | {a(4,35)} | {mask('CCU')} | 12 |
 
 ## GUL LAN (mask {mask('GUL')}, gateway {a(3,193)}, DNS {a(3,130)})
 Printer {a(3,194)} static. Both PCs DHCP: they get {a(3,202)}+ from the DTC server through GUL's helper (needs the Hub or Leased Line up).
@@ -169,8 +169,8 @@ GUL: g0/0 LAN switch, g0/1 hub switch, s0/3/0 DTC (Leased Line, DTE), s0/3/1 UTT
 Local (the CCU / UTT routes install once those links are up):
 - DTC `show ip route`: 10 `S`, UTT LAN via {a(4,78)} (recursive, resolved through {a(4,51)}).
 - GUL `show ip route`: 10 `S`, DTC LAN via {a(4,69)} (the AD 150 route stays out of the table while the Leased Line is up).
-- DTC PC: `ipconfig` gives {a(3,138)}+, `ping {a(3,130)}`, browser `www.portal.dmp.gov.bd`.
-- GUL PC: `ipconfig` gives {a(3,202)}+, `ping {a(3,138)}` (a DTC PC), browser `www.portal.dmp.gov.bd`.
+- DTC PC: `ipconfig` gives {a(3,134)}+, `ping {a(3,130)}`, browser `www.portal.dmp.gov.bd`.
+- GUL PC: `ipconfig` gives {a(3,202)}+, `ping {a(3,134)}` (a DTC PC), browser `www.portal.dmp.gov.bd`.
 
 Floating route demo (GUL):
 1. `show ip route` -> `S {nid('DTC')}/26 [1/0] via {a(4,69)}`.

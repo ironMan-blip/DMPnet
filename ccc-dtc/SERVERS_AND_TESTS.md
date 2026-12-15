@@ -14,9 +14,9 @@ DNS A records: `www.portal.dmp.gov.bd` -> 60.60.3.131, `mail.dmp.gov.bd` -> 60.6
 ## DHCP pools on 60.60.3.132 (edit serverPool into the first one; DNS 60.60.3.130 in all)
 | Pool | Gateway | Start IP | Mask | Max users |
 |---|---|---|---|---|
-| DTC | 60.60.3.129 | 60.60.3.138 | 255.255.255.192 | 53 |
+| DTC | 60.60.3.129 | 60.60.3.134 | 255.255.255.192 | 57 |
 | GUL | 60.60.3.193 | 60.60.3.202 | 255.255.255.192 | 53 |
-| CCU | 60.60.4.33 | 60.60.4.42 | 255.255.255.240 | 5 |
+| CCU | 60.60.4.33 | 60.60.4.35 | 255.255.255.240 | 12 |
 
 ## GUL LAN (mask 255.255.255.192, gateway 60.60.3.193, DNS 60.60.3.130)
 Printer 60.60.3.194 static. Both PCs DHCP: they get 60.60.3.202+ from the DTC server through GUL's helper (needs the Hub or Leased Line up).
@@ -29,8 +29,8 @@ GUL: g0/0 LAN switch, g0/1 hub switch, s0/3/0 DTC (Leased Line, DTE), s0/3/1 UTT
 Local (the CCU / UTT routes install once those links are up):
 - DTC `show ip route`: 10 `S`, UTT LAN via 60.60.4.78 (recursive, resolved through 60.60.4.51).
 - GUL `show ip route`: 10 `S`, DTC LAN via 60.60.4.69 (the AD 150 route stays out of the table while the Leased Line is up).
-- DTC PC: `ipconfig` gives 60.60.3.138+, `ping 60.60.3.130`, browser `www.portal.dmp.gov.bd`.
-- GUL PC: `ipconfig` gives 60.60.3.202+, `ping 60.60.3.138` (a DTC PC), browser `www.portal.dmp.gov.bd`.
+- DTC PC: `ipconfig` gives 60.60.3.134+, `ping 60.60.3.130`, browser `www.portal.dmp.gov.bd`.
+- GUL PC: `ipconfig` gives 60.60.3.202+, `ping 60.60.3.134` (a DTC PC), browser `www.portal.dmp.gov.bd`.
 
 Floating route demo (GUL):
 1. `show ip route` -> `S 60.60.3.128/26 [1/0] via 60.60.4.69`.

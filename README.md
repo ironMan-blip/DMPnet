@@ -270,7 +270,7 @@ Unused branches (free) start at 60.60.4.80. The tree skips the unused /17–/20 
 - PCs get their addresses from DHCP.
 - Servers, routers and printers use static addresses. Servers use DNS `60.60.3.130`.
 - A router's LAN interface uses the first usable address of its subnet.
-- DHCP pools start at offset `.10` so they never give out a static address. Every pool gives DNS `60.60.3.130`.
+- DHCP pools start after the last static address, so they never give out a static address and each LAN has room for its host count (UTT and CCU pools are 28 and 12; the DHQ, MOT, CCC and GUL pools start at offset `.10`). Every pool gives DNS `60.60.3.130`.
 
 ## Services
 
@@ -310,9 +310,9 @@ DTC server pools:
 
 | Pool | Gateway | Start IP | Mask | Max users |
 |---|---|---|---|---|
-| DTC | 60.60.3.129 | 60.60.3.138 | 255.255.255.192 | 53 |
+| DTC | 60.60.3.129 | 60.60.3.134 | 255.255.255.192 | 57 |
 | GUL | 60.60.3.193 | 60.60.3.202 | 255.255.255.192 | 53 |
-| CCU | 60.60.4.33 | 60.60.4.42 | 255.255.255.240 | 5 |
+| CCU | 60.60.4.33 | 60.60.4.35 | 255.255.255.240 | 12 |
 
 ## Routing
 
@@ -415,7 +415,7 @@ To apply a config: on the router, run `enable`, `configure terminal`, then paste
 Useful checks:
 
 - CCC `show ip route` shows 7 `S` routes. DTC shows 10 `S` routes, with the UTT LAN via 60.60.4.78.
-- A DTC PC `ipconfig` gives 60.60.3.138 or higher.
+- A DTC PC `ipconfig` gives 60.60.3.134 or higher.
 - `traceroute 60.60.4.1` from DTC goes through 60.60.4.51.
 
 ## Work distribution (4 members)
