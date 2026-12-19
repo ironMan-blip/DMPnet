@@ -20,7 +20,7 @@ The project uses VLSM addressing, RIPv2, many kinds of static routes (next-hop, 
 | `ccc-dtc/GUL.txt` | Generated GUL router config (paste into the CLI) |
 | `ccc-dtc/SERVERS_AND_TESTS.md` | Generated settings for the DTC servers, DHCP pools, GUL LAN, cabling, tests and the floating-route demo |
 
-Open `421_project_configured.pkt` with Cisco Packet Tracer (8.x or later recommended).
+Open `421_project_configured.pkt` with Cisco Packet Tracer **8.2.1**. Use 8.2.1 only: a file saved in 9.x will not open in 8.2.1.
 
 ## The seven units
 
