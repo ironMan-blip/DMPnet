@@ -4,6 +4,15 @@ A Cisco Packet Tracer network project for the Dhaka Metropolitan Police (DMP). I
 
 This is a 4-member group project for CSE 421 (Computer Networks).
 
+## Group members
+
+| Member | Name | Student ID | Units configured |
+|---|---|---|---|
+| 1 | Md. Mashrafi Mahmud Rafi | 23201460 | CCU, DTC |
+| 2 | Abdul Wahab | 21241060 | MOT, DHQ |
+| 3 | Sunjida Islam Susmita | 22101482 | CCC, report PDF |
+| 4 | Mahmud Nazmus Saquib | 24101351 | UTT, GUL |
+
 The project uses VLSM addressing, RIPv2, many kinds of static routes (next-hop, recursive, exit-interface, default, floating), DHCP with relay, DNS, a web server and two mail servers.
 
 ## Repository contents
@@ -421,13 +430,13 @@ Useful checks:
 
 ## Work distribution (4 members)
 
-| | Person 1 | Person 2 | Person 3 | Person 4 |
+| | Md. Mashrafi Mahmud Rafi | Abdul Wahab | Sunjida Islam Susmita | Mahmud Nazmus Saquib |
 |---|---|---|---|---|
-| Routers | DHQ, MOT (RIPv2; MOT is DHCP for MOT + CCC) | CCC (statics, redistribution, helper), CCU (default route) | DTC (10 statics, recursive route) | GUL (statics, floating route, helper), UTT (exit-interface routes, helper) |
-| LANs | DHQ, MOT | CCC, CCU, Hub switch | DTC | GUL, UTT |
-| Servers | DHQ DHCP | Both mail servers | DNS, web, DTC DHCP | – |
-| Demo | RIP failover | Two-way email | Web page from all 7 units | Floating route |
-| Report part | Full ping test; final PDF | `show run` of all 7 routers | DHCP, DNS, web screenshots | VLSM tree, IP table, topology picture |
+| Routers | DTC (10 statics, recursive route), CCU (default route) | DHQ, MOT (RIPv2; MOT is DHCP for MOT + CCC) | CCC (statics, redistribution, helper) | GUL (statics, floating route, helper), UTT (exit-interface routes, helper) |
+| LANs | DTC, CCU | DHQ, MOT | CCC, Hub switch | GUL, UTT |
+| Servers | DNS, web, DTC DHCP | DHQ DHCP, both mail servers | – | – |
+| Demo | Web page from all 7 units | RIP failover, two-way email | Redistribution (CCC) | Floating route |
+| Report | – | – | Final PDF | – |
 
 Workflow: one person builds `master.pkt` with all devices and cables. Everyone configures their own devices in a copy. Then all router configs are pasted into the master, server owners re-enter their server settings, and the group runs the demos and the full ping test.
 
